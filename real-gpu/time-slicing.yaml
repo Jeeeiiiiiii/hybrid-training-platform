@@ -1,0 +1,17 @@
+# NVIDIA device plugin time-slicing: one physical GPU is advertised as 4 slots.
+# There is no memory or fault isolation between slots, and DCGM can no longer attribute
+# metrics to individual pods.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: time-slicing-config-all
+data:
+  any: |-
+    version: v1
+    flags:
+      migStrategy: none
+    sharing:
+      timeSlicing:
+        resources:
+        - name: nvidia.com/gpu
+          replicas: 4

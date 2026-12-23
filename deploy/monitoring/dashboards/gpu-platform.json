@@ -1,0 +1,91 @@
+{
+  "uid": "gpu-platform",
+  "title": "GPU platform: teams, idle GPUs, queues",
+  "description": "Allocated vs used GPUs per team, idle reservations, queue wait and preemptions. Uses standard DCGM and Kueue metrics only. Hours assume the 5 s scrape interval set in deploy/monitoring/prometheus.yaml.",
+  "tags": ["gpu", "kueue", "dcgm"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": {"from": "now-1h", "to": "now"},
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "GPUs held by pods",
+      "description": "GPUs a pod has been given, whether or not it uses them.",
+      "gridPos": {"h": 4, "w": 6, "x": 0, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "count(DCGM_FI_DEV_GPU_UTIL{pod!=\"\"}) or vector(0)"}]
+    },
+    {
+      "id": 2, "type": "stat", "title": "GPUs held but idle (under 5% for 15 min)",
+      "description": "The waste this platform is built to find. Same rule as gpuplat/idle.py, with a 15 minute window.",
+      "gridPos": {"h": 4, "w": 6, "x": 6, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 1}]}}, "overrides": []},
+      "targets": [{"refId": "A", "expr": "count(max_over_time(DCGM_FI_DEV_GPU_UTIL{pod!=\"\"}[15m]) < 5) or vector(0)"}]
+    },
+    {
+      "id": 3, "type": "stat", "title": "Workloads waiting for quota",
+      "gridPos": {"h": 4, "w": 6, "x": 12, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "sum(kueue_pending_workloads) or vector(0)"}]
+    },
+    {
+      "id": 4, "type": "stat", "title": "Preemptions (last hour)",
+      "gridPos": {"h": 4, "w": 6, "x": 18, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "sum(increase(kueue_preempted_workloads_total[1h])) or vector(0)"}]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "GPUs held per team",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "count by (namespace) (DCGM_FI_DEV_GPU_UTIL{pod!=\"\"})", "legendFormat": "{{namespace}}"}]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Average GPU utilisation per team (%)",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100}, "overrides": []},
+      "targets": [{"refId": "A", "expr": "avg by (namespace) (DCGM_FI_DEV_GPU_UTIL{pod!=\"\"})", "legendFormat": "{{namespace}}"}]
+    },
+    {
+      "id": 7, "type": "bargauge", "title": "GPU-hours held vs used, per team (selected range)",
+      "description": "Held = time a pod had the GPU. Used = held weighted by utilisation. The gap is paid for and not used.",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 12},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "options": {"displayMode": "basic", "orientation": "horizontal"},
+      "fieldConfig": {"defaults": {"unit": "h", "decimals": 2}, "overrides": []},
+      "targets": [
+        {"refId": "A", "expr": "sum by (namespace) (count_over_time(DCGM_FI_DEV_GPU_UTIL{pod!=\"\"}[$__range])) * 5 / 3600", "legendFormat": "{{namespace}} held"},
+        {"refId": "B", "expr": "sum by (namespace) (sum_over_time(DCGM_FI_DEV_GPU_UTIL{pod!=\"\"}[$__range])) / 100 * 5 / 3600", "legendFormat": "{{namespace}} used"}
+      ]
+    },
+    {
+      "id": 8, "type": "table", "title": "Pods holding idle GPUs (peak under 5% over 15 min)",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 12},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "max by (namespace, pod, modelName) (max_over_time(DCGM_FI_DEV_GPU_UTIL{pod!=\"\"}[15m])) < 5", "format": "table", "instant": true}],
+      "transformations": [{"id": "organize", "options": {"excludeByName": {"Time": true}, "renameByName": {"Value": "peak util %"}}}]
+    },
+    {
+      "id": 9, "type": "timeseries", "title": "GPU quota: used vs owned, per team",
+      "description": "Used above owned means the team is borrowing from the cohort.",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 20},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "sum by (cluster_queue) (kueue_cluster_queue_resource_usage{resource=\"nvidia.com/gpu\"})", "legendFormat": "{{cluster_queue}} used"},
+        {"refId": "B", "expr": "sum by (cluster_queue) (kueue_cluster_queue_nominal_quota{resource=\"nvidia.com/gpu\"})", "legendFormat": "{{cluster_queue}} owned"}
+      ]
+    },
+    {
+      "id": 10, "type": "timeseries", "title": "Queue: waiting workloads and admission wait (p90)",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 20},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "sum by (cluster_queue) (kueue_pending_workloads)", "legendFormat": "{{cluster_queue}} waiting"},
+        {"refId": "B", "expr": "histogram_quantile(0.9, sum by (le, cluster_queue) (rate(kueue_admission_wait_time_seconds_bucket[10m])))", "legendFormat": "{{cluster_queue}} p90 wait (s)"}
+      ]
+    }
+  ]
+}

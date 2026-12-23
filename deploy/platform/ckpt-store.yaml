@@ -1,0 +1,66 @@
+# Shared checkpoint store (platform/ckpt_store.py). Stands in for the object storage or
+# NFS that production training checkpoints to. Prefers the control-plane node, so that a
+# GPU node failure in a scenario does not take the store down with it.
+# The script is loaded into the ConfigMap `ckpt-store-script` by scripts/deploy.ps1.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ckpt-store
+  namespace: platform
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: ckpt-store}
+  template:
+    metadata:
+      labels: {app: ckpt-store}
+    spec:
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - {key: node-role.kubernetes.io/control-plane, operator: Exists}
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: store
+          image: python:3.12-slim
+          command: ["python", "-u", "/app/ckpt_store.py", "8080"]
+          env:
+            - {name: DATA_DIR, value: /data}
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /healthz, port: 8080}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          volumeMounts:
+            - {name: app, mountPath: /app}
+            - {name: data, mountPath: /data}
+      volumes:
+        - name: app
+          configMap: {name: ckpt-store-script}
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ckpt-store
+  namespace: platform
+spec:
+  selector: {app: ckpt-store}
+  ports:
+    - port: 8080
+      targetPort: 8080

@@ -1,0 +1,44 @@
+# The same team policy as deploy/kueue/queues.yaml, expressed for KAI Scheduler.
+# Each team is guaranteed 2 GPUs and may go over quota when GPUs are free.
+# KAI has no per-GPU-type quota here: the quota counts GPUs of any type.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kai-team-a
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kai-team-b
+---
+apiVersion: scheduling.run.ai/v2
+kind: Queue
+metadata:
+  name: gpu-pool
+spec:
+  resources:
+    cpu: {quota: -1, limit: -1, overQuotaWeight: 1}
+    memory: {quota: -1, limit: -1, overQuotaWeight: 1}
+    gpu: {quota: -1, limit: -1, overQuotaWeight: 1}
+---
+apiVersion: scheduling.run.ai/v2
+kind: Queue
+metadata:
+  name: team-a
+spec:
+  parentQueue: gpu-pool
+  resources:
+    cpu: {quota: -1, limit: -1, overQuotaWeight: 1}
+    memory: {quota: -1, limit: -1, overQuotaWeight: 1}
+    gpu: {quota: 2, limit: -1, overQuotaWeight: 1}
+---
+apiVersion: scheduling.run.ai/v2
+kind: Queue
+metadata:
+  name: team-b
+spec:
+  parentQueue: gpu-pool
+  resources:
+    cpu: {quota: -1, limit: -1, overQuotaWeight: 1}
+    memory: {quota: -1, limit: -1, overQuotaWeight: 1}
+    gpu: {quota: 2, limit: -1, overQuotaWeight: 1}

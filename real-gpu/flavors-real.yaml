@@ -1,0 +1,18 @@
+# Which nodes back each GPU pool on the REAL-GPU session cluster (one node, one GPU,
+# time-sliced into 4 slots). deploy/kueue/policy.yaml is applied on top, unchanged.
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ResourceFlavor
+metadata:
+  name: large
+spec:
+  nodeLabels:
+    nvidia.com/gpu.present: "true"
+---
+# No second GPU type on this cluster: the pool exists in the policy but matches no node.
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ResourceFlavor
+metadata:
+  name: small
+spec:
+  nodeLabels:
+    gpu-lab/pool: none

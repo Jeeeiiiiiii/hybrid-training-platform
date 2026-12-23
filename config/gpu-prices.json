@@ -1,0 +1,8 @@
+{
+  "_note": "EXAMPLE prices, not quotes. Replace with your own rental rate or amortised purchase cost per GPU-hour.",
+  "currency": "USD",
+  "price_per_gpu_hour": {
+    "NVIDIA-A100-SXM4-80GB": 2.00,
+    "NVIDIA-L4": 0.50
+  }
+}

@@ -1,0 +1,20 @@
+# fake-gpu-operator 0.2.1. Two simulated GPU pools, one per kind worker.
+# SIMULATED: these nodes have no GPU. Only scheduling and policy behaviour is real.
+topology:
+  nodePools:
+    a100-sim:
+      gpuProduct: NVIDIA-A100-SXM4-80GB
+      gpuCount: 2   # per node; two nodes in this pool
+      gpuMemory: 81920
+    l4-sim:
+      gpuProduct: NVIDIA-L4
+      gpuCount: 4
+      gpuMemory: 23034
+
+# No KWOK nodes in this profile, so leave their components off to save memory.
+kwokGpuDevicePlugin:
+  enabled: false
+statusExporter:
+  kwok:
+    prometheusRule:
+      enabled: false

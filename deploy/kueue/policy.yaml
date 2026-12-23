@@ -1,0 +1,116 @@
+# Team GPU policy. This is the reviewed config, and it is the SAME FILE on every cluster:
+# the simulated lab and the real-GPU session both apply it unchanged. What differs per
+# cluster is only which nodes back each GPU pool (flavors-*.yaml).
+#
+# Pools: `large` and `small` are two GPU types. Rules:
+#   - Each team owns 2 GPUs of each type (nominal quota).
+#   - A team may borrow GPUs the other team is not using (same cohort).
+#   - When the owner wants its GPUs back, the borrower's job is preempted (reclaimWithinCohort).
+#   - Inside a team, a higher-priority job may preempt a lower-priority one.
+#   - Jobs meant to run on borrowed GPUs are submitted as `opportunistic`. Kueue does
+#     not track which job is "the borrowed one": borrowing belongs to the queue. Without
+#     a priority difference it may preempt a job that was inside the team's own quota
+#     (seen in the first M1 run). Priority is what tells it which job to give up.
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: WorkloadPriorityClass
+metadata:
+  name: standard
+value: 100
+description: "Work the team expects to keep running. Fits inside the team's own quota."
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: WorkloadPriorityClass
+metadata:
+  name: opportunistic
+value: 10
+description: "Runs on spare or borrowed GPUs. First to be preempted. Must checkpoint."
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: team-a
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: team-b
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ClusterQueue
+metadata:
+  name: team-a
+spec:
+  cohortName: gpu-pool
+  namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: team-a
+  preemption:
+    reclaimWithinCohort: Any
+    withinClusterQueue: LowerPriority
+  resourceGroups:
+    - coveredResources: ["cpu", "memory", "nvidia.com/gpu"]
+      flavors:
+        - name: large
+          resources:
+            - name: cpu
+              nominalQuota: 4
+            - name: memory
+              nominalQuota: 8Gi
+            - name: nvidia.com/gpu
+              nominalQuota: 2
+        - name: small
+          resources:
+            - name: cpu
+              nominalQuota: 4
+            - name: memory
+              nominalQuota: 8Gi
+            - name: nvidia.com/gpu
+              nominalQuota: 2
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ClusterQueue
+metadata:
+  name: team-b
+spec:
+  cohortName: gpu-pool
+  namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: team-b
+  preemption:
+    reclaimWithinCohort: Any
+    withinClusterQueue: LowerPriority
+  resourceGroups:
+    - coveredResources: ["cpu", "memory", "nvidia.com/gpu"]
+      flavors:
+        - name: large
+          resources:
+            - name: cpu
+              nominalQuota: 4
+            - name: memory
+              nominalQuota: 8Gi
+            - name: nvidia.com/gpu
+              nominalQuota: 2
+        - name: small
+          resources:
+            - name: cpu
+              nominalQuota: 4
+            - name: memory
+              nominalQuota: 8Gi
+            - name: nvidia.com/gpu
+              nominalQuota: 2
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: LocalQueue
+metadata:
+  name: gpu
+  namespace: team-a
+spec:
+  clusterQueue: team-a
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: LocalQueue
+metadata:
+  name: gpu
+  namespace: team-b
+spec:
+  clusterQueue: team-b

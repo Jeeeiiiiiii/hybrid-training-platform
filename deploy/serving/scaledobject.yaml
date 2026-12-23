@@ -1,0 +1,37 @@
+# KEDA scales the model server on a vLLM metric from Prometheus.
+#
+# Signal: requests in flight (running + waiting), with a target of 4 per replica, the
+# number each replica can run at once. KEDA's default metric type is AverageValue, so
+# desired replicas = ceil(in-flight / 4).
+#
+# Why not waiting requests alone: scaling up empties the queue, the signal drops to zero,
+# and the autoscaler starts removing the replicas it just added. scenarios/m4_autoscale.py
+# runs both signals; see docs/results/m4-autoscale.md for what happened.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: mock-llm
+  namespace: serving
+spec:
+  scaleTargetRef:
+    name: mock-llm
+  minReplicaCount: 1        # scale to zero needs the queue to live outside the pods; see the README
+  maxReplicaCount: 4
+  pollingInterval: 5
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 0
+          policies:
+            - {type: Pods, value: 4, periodSeconds: 15}
+        scaleDown:
+          stabilizationWindowSeconds: 60
+          policies:
+            - {type: Pods, value: 1, periodSeconds: 30}
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus.monitoring:9090
+        query: (sum(vllm:num_requests_running{namespace="serving"}) + sum(vllm:num_requests_waiting{namespace="serving"})) or vector(0)
+        threshold: "4"

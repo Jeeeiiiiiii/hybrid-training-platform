@@ -1,0 +1,16 @@
+# Which nodes back each GPU pool on the SIMULATED lab cluster (fake-gpu-operator on kind).
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ResourceFlavor
+metadata:
+  name: large
+spec:
+  nodeLabels:
+    run.ai/simulated-gpu-node-pool: a100-sim
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ResourceFlavor
+metadata:
+  name: small
+spec:
+  nodeLabels:
+    run.ai/simulated-gpu-node-pool: l4-sim

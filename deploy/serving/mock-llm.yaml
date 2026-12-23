@@ -1,0 +1,59 @@
+# A stand-in model server (platform/mock_llm_server.py) with the labels and port of a real
+# vLLM deployment, so Prometheus scrapes it as `vllm` and KEDA can scale it.
+# Each replica runs 4 requests at once and takes 20 s to become ready (a real server loads
+# its weights first; on a GPU that is the cold start the real-GPU session measures).
+# The script goes into the ConfigMap `mock-llm-script` (scripts/deploy-autoscaling.ps1).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: serving
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mock-llm
+  namespace: serving
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: vllm, server: mock}
+  template:
+    metadata:
+      labels: {app: vllm, server: mock}
+    spec:
+      terminationGracePeriodSeconds: 5
+      containers:
+        - name: server
+          image: python:3.12-slim
+          command: ["python", "-u", "/app/mock_llm_server.py"]
+          env:
+            - {name: SLOTS, value: "4"}
+            - {name: TOKENS_PER_SECOND, value: "40"}
+            - {name: STARTUP_SECONDS, value: "20"}
+            - {name: PORT, value: "8000"}
+            - name: POD_NAME
+              valueFrom: {fieldRef: {fieldPath: metadata.name}}
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            httpGet: {path: /health, port: 8000}
+            periodSeconds: 2
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          volumeMounts:
+            - {name: app, mountPath: /app}
+      volumes:
+        - name: app
+          configMap: {name: mock-llm-script}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mock-llm
+  namespace: serving
+spec:
+  selector: {app: vllm, server: mock}
+  ports:
+    - port: 8000
+      targetPort: 8000

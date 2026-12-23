@@ -1,0 +1,19 @@
+# Smoke test: one pod claiming one simulated GPU at 10-30% utilisation.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: gpu-smoke
+  namespace: default
+  annotations:
+    run.ai/simulated-gpu-utilization: "10-30"
+spec:
+  restartPolicy: Never
+  nodeSelector:
+    run.ai/simulated-gpu-node-pool: l4-sim
+  containers:
+    - name: main
+      image: busybox:1.37
+      command: ["sh", "-c", "sleep 3600"]
+      resources:
+        limits:
+          nvidia.com/gpu: 1

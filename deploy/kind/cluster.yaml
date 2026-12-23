@@ -1,0 +1,20 @@
+# Light profile: one control plane and three workers that advertise simulated GPUs.
+#   gpu-worker, gpu-worker2  pool a100-sim, 2 GPUs each (two nodes, so a job that loses
+#                            its node has somewhere to go)
+#   gpu-worker3              pool l4-sim, 4 GPUs
+# The pool label is what fake-gpu-operator looks for; the pool names match
+# topology.nodePools in deploy/fake-gpu/values.yaml.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: gpu
+nodes:
+  - role: control-plane
+  - role: worker
+    labels:
+      run.ai/simulated-gpu-node-pool: a100-sim
+  - role: worker
+    labels:
+      run.ai/simulated-gpu-node-pool: a100-sim
+  - role: worker
+    labels:
+      run.ai/simulated-gpu-node-pool: l4-sim
