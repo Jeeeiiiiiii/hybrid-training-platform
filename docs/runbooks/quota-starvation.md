@@ -2,7 +2,13 @@
 
 **Exercised in the lab:** the "waiting for quota" message (M1), a pool-type mismatch message (M1), the admitted-but-unschedulable case and its check (M3). **Not exercised:** fair sharing, a misconfigured LocalQueue, a stopped ClusterQueue. Those steps come from Kueue's documentation.
 
-A job that "doesn't start" is in one of two places. Find which first.
+Quick answer, with the reason, the owner and whether waiting helps (unit-tested, not yet run on the cluster):
+
+```bash
+python -m gpuplat.why <job> -n <ns> --kubeconfig <kc>
+```
+
+By hand: a job that "doesn't start" is in one of two places. Find which first.
 
 ```bash
 kubectl get job <job> -n <ns> -o jsonpath='{.spec.suspend}'
@@ -52,7 +58,8 @@ kubectl get nodes -o custom-columns=NAME:.metadata.name,GPU:.status.allocatable.
 
 ## C. No Workload was created
 
-- The job has no `kueue.x-k8s.io/queue-name` label, or names a queue that doesn't exist in its namespace: `kubectl get localqueues -n <ns>`.
+- The job has no `kueue.x-k8s.io/queue-name` label. In this setup Kueue ignores such jobs, so it isn't waiting for quota: it runs outside the team's quota, and if its pod is `Pending`, go to B. Add the label so the quota counts it.
+- It names a queue that doesn't exist in its namespace: `kubectl get localqueues -n <ns>`.
 - The ClusterQueue behind the LocalQueue is inactive or stopped: `kubectl get clusterqueue <cq> -o yaml` and check the `Active` condition and `stopPolicy`.
 
 ## Prevent
